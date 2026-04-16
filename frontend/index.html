@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Анализ поведения в аудитории</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 50px 20px;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        h2 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        p.subtitle {
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+        .file-upload {
+            margin: 20px 0;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .custom-file-upload {
+            border: 2px dashed #3498db;
+            border-radius: 8px;
+            display: block;
+            padding: 30px 20px;
+            cursor: pointer;
+            color: #3498db;
+            font-weight: bold;
+            transition: background 0.3s, border-color 0.3s;
+            box-sizing: border-box;
+        }
+        .custom-file-upload:hover {
+            background: #ebf5fb;
+            border-color: #2980b9;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        #loader {
+            display: none;
+            margin: 20px 0;
+            color: #e67e22;
+            font-weight: bold;
+        }
+        .result-card {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-left: 5px solid #2ecc71;
+            border-radius: 8px;
+            text-align: left;
+        }
+        .result-card h3 {
+            margin-top: 0;
+            color: #27ae60;
+        }
+        .result-card p {
+            margin: 10px 0;
+            font-size: 16px;
+        }
+        .highlight {
+            font-weight: bold;
+            color: #e74c3c;
+            font-size: 18px;
+        }
+        .download-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .download-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Компьютерное зрение</h2>
+    <p class="subtitle">Система автоматического контроля аудитории</p>
+
+    <div class="file-upload">
+        <label class="custom-file-upload">
+            <input type="file" id="file" accept="video/*" onchange="updateFileName()">
+            <span id="file-name">📂 Нажмите, чтобы выбрать видео...</span>
+        </label>
+    </div>
+
+    <button id="upload-btn" onclick="upload()">Начать анализ</button>
+
+    <div id="loader">⏳ Обработка видео... Пожалуйста, подождите.</div>
+
+    <div class="result-card" id="result-card">
+        <h3>Отчет готов</h3>
+        <p>Всего кадров: <strong id="res-total">0</strong></p>
+        <p>Подозрительных кадров: <strong id="res-suspicious">0</strong></p>
+        <p>Вероятность списывания: <span id="res-prob" class="highlight">0%</span></p>
+        <a id="res-download" class="download-link" href="#" target="_blank">📥 Скачать видео с рамками</a>
+    </div>
+</div>
+
+<script>
+// Красиво отображаем имя выбранного файла
+function updateFileName() {
+    const input = document.getElementById('file');
+    const fileNameDisplay = document.getElementById('file-name');
+    if (input.files.length > 0) {
+        fileNameDisplay.textContent = '🎥 ' + input.files[0].name;
+    } else {
+        fileNameDisplay.textContent = '📂 Нажмите, чтобы выбрать видео...';
+    }
+}
+
+async function upload() {
+    const fileInput = document.getElementById("file");
+    const uploadBtn = document.getElementById("upload-btn");
+    const loader = document.getElementById("loader");
+    const resultCard = document.getElementById("result-card");
+
+    if (!fileInput.files.length) {
+        alert("Пожалуйста, выберите видеофайл для анализа.");
+        return;
+    }
+
+    // Блокируем кнопку и показываем индикатор загрузки
+    uploadBtn.disabled = true;
+    loader.style.display = "block";
+    resultCard.style.display = "none";
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    try {
+        const response = await fetch("/analyze", {
+            method: "POST",
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error("Произошла ошибка при анализе видео на сервере.");
+        }
+
+        const data = await response.json();
+
+        // Заполняем карточку с результатами
+        document.getElementById("res-total").innerText = data.total_frames;
+        document.getElementById("res-suspicious").innerText = data.suspicious_frames;
+        // Убрали умножение на 100, так как бэкенд отдает уже готовый процент
+        document.getElementById("res-prob").innerText = data.cheating_probability + "%";
+
+        // Подставляем ссылку на скачивание
+        document.getElementById("res-download").href = "/" + data.saved_to.replace(/\\/g, '/');
+
+        // Показываем результаты
+        resultCard.style.display = "block";
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        // Возвращаем кнопку в рабочее состояние
+        uploadBtn.disabled = false;
+        loader.style.display = "none";
+    }
+}
+</script>
+
+</body>
+</html>
